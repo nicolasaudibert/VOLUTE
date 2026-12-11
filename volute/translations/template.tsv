@@ -102,6 +102,8 @@ sam2_inference_state	SAM2 Inference State (Experimental)	SAM2 inference state su
 help	Help	Menu title
 about_title	About	Dialog title
 about_subtitle	Video Object Labeling, User-guided Tracking and Extraction
+open_debug_log_folder	Open Debug Log Folder	Help menu item
+debug_log_location	Debug log: {0}	Message line with placeholder
 model_dialog_title	Model selection
 model_dialog_prompt	Select the model to use:
 model_dialog_launch	Open
@@ -219,6 +221,9 @@ tracked_points_exported	Tracked points exported successfully ({0} points).	Succe
 pandas_required	pandas and openpyxl libraries are required for Excel export. Please install them with: pip install pandas openpyxl	Error message
 prediction_cancelled	Prediction cancelled by user.	Info message
 propagation_cancelled	Propagation interrupted after {0} operations.	Info message with placeholder
+propagation_failed_title	Propagation Stopped on an Error	Dialog title
+propagation_failed_text	The propagation stopped on an error at frame {0}, after {1} operations. The frames after it were not processed.\n\nError: {2}	Warning message with placeholders
+propagation_failed_resume	The next propagation offers to resume from that frame. On a long video, the cause is often a lack of memory: close other applications before resuming.	Warning message
 folder	Folder	Generic label
 image	Image	Generic label
 

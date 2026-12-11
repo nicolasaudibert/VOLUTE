@@ -42,6 +42,7 @@ from .export_actions import ExportActions
 from .property_controller import PropertyController
 from .dialogs import localized_question, RepropagationSpanDialog
 from .file_utils import build_file_filter
+from . import debug_log
 
 # Import SAM2 at main level to avoid Hydra issues
 try:
@@ -81,6 +82,8 @@ class SAM2VideoSegmentationApp(QMainWindow):
             self.debug_mode = self.config_manager.is_debug_enabled()
         
         if self.debug_mode:
+            from . import __version__
+            debug_log.start(__version__)
             print("=== SAM2 VIDEO SEGMENTATION APP STARTING ===")
             self.config_manager.print_config()
         

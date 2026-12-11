@@ -348,6 +348,8 @@ class LocalizationManager:
             "help":                "Help",
             "about_title":         "About",
             "about_subtitle":      "Video Object Labeling, User-guided Tracking and Extraction",
+            "open_debug_log_folder": "Open Debug Log Folder",
+            "debug_log_location":  "Debug log: {0}",
 
             # Model chooser and settings
             "model_dialog_title": "Model selection",
@@ -475,6 +477,9 @@ class LocalizationManager:
             "pandas_required": "pandas and openpyxl libraries are required for Excel export. Please install them with: pip install pandas openpyxl",
             "prediction_cancelled": "Prediction cancelled by user.",
             "propagation_cancelled": "Propagation interrupted after {0} operations.",
+            "propagation_failed_title": "Propagation Stopped on an Error",
+            "propagation_failed_text": "The propagation stopped on an error at frame {0}, after {1} operations. The frames after it were not processed.\n\nError: {2}",
+            "propagation_failed_resume": "The next propagation offers to resume from that frame. On a long video, the cause is often a lack of memory: close other applications before resuming.",
             "folder": "Folder",
             "image": "Image",
             

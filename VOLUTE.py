@@ -225,6 +225,9 @@ def main():
 
         from volute import SAM2VideoSegmentationApp, __version__ as APP_VERSION
         app.setApplicationVersion(APP_VERSION)
+        if debug_mode:
+            from volute import debug_log
+            debug_log.start(APP_VERSION)
 
         print(f"Model type: {model_type.upper() if model_type else 'from checkpoint'}")
         print(f"Config path: {config_path}")

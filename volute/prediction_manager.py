@@ -85,8 +85,9 @@ class PredictionManager:
         progress_max caps the value reported to the dialog, for the bounded spans
         of repropagate_object_from_frame.
 
-        Returns the updated frame count, whether the person cancelled, and the
-        last frame stored (None if none was).
+        Returns the updated frame count, whether the person cancelled, the
+        last frame stored (None if none was), and the exception that stopped
+        the span early (None if it ran to its end).
         """
         om = self.main_window.object_manager
         backend = self.main_window.sam2_backend
@@ -119,12 +120,17 @@ class PredictionManager:
                 report(frames_processed if progress_max is None
                        else min(frames_processed, progress_max))
                 if is_cancelled():
-                    return frames_processed, True, last_frame
+                    return frames_processed, True, last_frame, None
         except Exception as e:
+            # Running out of memory on a long video lands here
+            direction = "backward" if reverse else "forward"
+            print(f"Error during {direction} propagation for objects {list(obj_ids)} "
+                  f"after frame {last_frame}: {e}")
             if self.main_window.debug_mode:
-                direction = "backward" if reverse else "forward"
-                print(f"Error during {direction} propagation for objects {list(obj_ids)}: {e}")
-        return frames_processed, False, last_frame
+                import traceback
+                traceback.print_exc()
+            return frames_processed, False, last_frame, e
+        return frames_processed, False, last_frame, None
 
     def predict_current_image(self):
         """Predict masks for all objects with prompts (points and/or box) on current image"""
@@ -359,19 +365,20 @@ class PredictionManager:
             frames_processed = 0
             was_cancelled = False
             stopped_at = None
+            error = None
             
             def _propagate(report, is_cancelled):
-                nonlocal frames_processed, was_cancelled, stopped_at
+                nonlocal frames_processed, was_cancelled, stopped_at, error
 
                 for span_idx, (_, group_obj_ids, first, last, reverse) in enumerate(plan):
                     report(label=self.main_window.localization.get_text(
                         "backward_propagation" if reverse else "forward_propagation",
                         self._group_label(group_obj_ids)))
 
-                    frames_processed, was_cancelled, last_done = self._consume_propagation(
+                    frames_processed, was_cancelled, last_done, error = self._consume_propagation(
                         group_obj_ids, first, reverse, report, is_cancelled, frames_processed,
                         max_frames=abs(last - first))
-                    if was_cancelled:
+                    if was_cancelled or error is not None:
                         stopped_at = (span_idx, last_done)
                         return
 
@@ -384,7 +391,15 @@ class PredictionManager:
             self.main_window.display_manager.update_display()
             
             # Show result message
-            if was_cancelled:
+            if error is not None:
+                # Recorded like a cancellation, so that the next propagation
+                # offers to resume once memory has been freed
+                self._record_interruption(plan, groups, *stopped_at)
+                span_idx, last_done = stopped_at
+                first, reverse = plan[span_idx][2], plan[span_idx][4]
+                failed_frame = first if last_done is None else last_done + (-1 if reverse else 1)
+                self._show_propagation_failure(error, frames_processed, failed_frame + 1)
+            elif was_cancelled:
                 self._record_interruption(plan, groups, *stopped_at)
                 message = self.main_window.localization.get_text("propagation_cancelled", frames_processed)
                 self.main_window.ui_manager.show_message(
@@ -406,6 +421,19 @@ class PredictionManager:
                 import traceback
                 traceback.print_exc()
             self.main_window.ui_manager.show_message("error", self.main_window.localization.get_text("error"), error_msg)
+
+    def _show_propagation_failure(self, error, frames_processed, frame_number, resumable=True):
+        """Report a propagation that stopped on an error before its end:
+        where it stopped, what was raised, and where the debug log is"""
+        from . import debug_log
+        loc = self.main_window.localization
+        message = loc.get_text("propagation_failed_text", frame_number, frames_processed, error)
+        if resumable:
+            message += "\n\n" + loc.get_text("propagation_failed_resume")
+        if debug_log.is_active():
+            message += "\n\n" + loc.get_text("debug_log_location", str(debug_log.log_path()))
+        self.main_window.ui_manager.show_message(
+            "warning", loc.get_text("propagation_failed_title"), message)
 
     def _register_annotated_frames(self, obj_id):
         """
@@ -628,16 +656,20 @@ class PredictionManager:
         obj_name = self.main_window.object_manager.object_names.get(obj_id, f"Object {obj_id}")
         frames_processed = 0
         was_cancelled = False
+        error = None
+        error_frame = None
 
         def _run_span(report, is_cancelled, reverse, span_frames, count):
-            nonlocal frames_processed, was_cancelled
-            if count <= 0 or was_cancelled:
+            nonlocal frames_processed, was_cancelled, error, error_frame
+            if count <= 0 or was_cancelled or error is not None:
                 return
             report(label=self.main_window.localization.get_text(
                 "repropagation_backward" if reverse else "repropagation_forward", obj_name))
-            frames_processed, was_cancelled, _ = self._consume_propagation(
+            frames_processed, was_cancelled, last_done, error = self._consume_propagation(
                 {obj_id}, frame_idx, reverse, report, is_cancelled, frames_processed,
                 max_frames=span_frames, progress_max=total_operations)
+            if error is not None:
+                error_frame = frame_idx if last_done is None else last_done + (-1 if reverse else 1)
 
         def _repropagate(report, is_cancelled):
             _run_span(report, is_cancelled, False, forward_frames, fwd_count)
@@ -654,7 +686,10 @@ class PredictionManager:
         self.main_window.object_manager.object_corrected_frames.get(obj_id, set()).discard(frame_idx)
         self.main_window.display_manager.update_display(maintain_global_zoom=True)
 
-        if was_cancelled:
+        if error is not None:
+            self._show_propagation_failure(error, frames_processed, error_frame + 1,
+                                           resumable=False)
+        elif was_cancelled:
             message = self.main_window.localization.get_text("propagation_cancelled", frames_processed)
             self.main_window.ui_manager.show_message(
                 "info", self.main_window.localization.get_text("propagation_interrupted"), message)

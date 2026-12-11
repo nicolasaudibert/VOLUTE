@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import QDir, Qt
 from PyQt5.QtGui import QKeySequence
 from .about_dialog import AboutDialog
+from . import debug_log
 from .canvas import Canvas, CustomNavigationToolbar
 from .ui_components import (
     ControlPanels, NavigationControls, ObjectControls, ReferencePointControls,
@@ -281,6 +282,22 @@ class UIManager:
         )
         about_action.setMenuRole(QAction.NoRole)
         help_menu.addAction(about_action)
+
+        # Only a debug session writes the log
+        log_action = QAction(self.localization.get_text("open_debug_log_folder"), self.main_window)
+        log_action.triggered.connect(self.open_debug_log_folder)
+        log_action.setMenuRole(QAction.NoRole)
+        log_action.setEnabled(debug_log.is_active())
+        help_menu.addAction(log_action)
+
+    def open_debug_log_folder(self):
+        """Show the folder holding the debug log in the system's file manager"""
+        from PyQt5.QtGui import QDesktopServices
+        from PyQt5.QtCore import QUrl
+        folder = debug_log.log_dir()
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self.show_message("info", self.localization.get_text("open_debug_log_folder"),
+                              self.localization.get_text("debug_log_location", str(debug_log.log_path())))
 
     # ------------------------------------------------------------------
     # Main layout

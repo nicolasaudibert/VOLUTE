@@ -102,6 +102,8 @@ sam2_inference_state	État d'Inférence SAM2 (Expérimental)	SAM2 inference stat
 help	Aide	Menu title
 about_title	À propos	Dialog title
 about_subtitle	Video Object Labeling, User-guided Tracking and Extraction	Acronym expansion, shown in the About dialog
+open_debug_log_folder	Ouvrir le dossier du journal de debug	Help menu item
+debug_log_location	Journal de debug : {0}	Message line with placeholder
 model_dialog_title	Choix du modèle	Dialog title
 model_dialog_prompt	Choisir le modèle à utiliser :	Dialog prompt
 model_dialog_launch	Ouvrir	Button text
@@ -219,6 +221,9 @@ tracked_points_exported	Points suivis exportés avec succès ({0} points).	Succe
 pandas_required	Les bibliothèques pandas et openpyxl sont nécessaires pour l'export Excel. Veuillez les installer avec : pip install pandas openpyxl	Error message
 prediction_cancelled	Prédiction annulée par l'utilisateur.	Info message
 propagation_cancelled	Propagation interrompue après {0} opérations.	Info message with placeholder
+propagation_failed_title	Propagation arrêtée sur une erreur	Dialog title
+propagation_failed_text	La propagation s'est arrêtée sur une erreur à la trame {0}, après {1} opérations. Les trames suivantes n'ont pas été traitées.\n\nErreur : {2}	Warning message with placeholders
+propagation_failed_resume	La prochaine propagation proposera de reprendre à partir de cette trame. Sur une longue vidéo, la cause est souvent un manque de mémoire : fermez d'autres applications avant de reprendre.	Warning message
 folder	Dossier	Generic label
 image	Image	Generic label
 

@@ -4,6 +4,22 @@ Notable changes to VOLUTE. Versions are those reported by **Help › About** and
 by the macOS application bundle; `volute/__init__.py` holds the number everything
 else reads.
 
+## 0.9.6 — 2026-12-10
+
+### Added
+
+- A debug session writes its console output to `volute_debug.log`, so that it
+  can be read when VOLUTE was started without a terminal: in
+  `~/Library/Logs/VOLUTE/` on macOS, `%LOCALAPPDATA%\VOLUTE\Logs\` on
+  Windows, `~/.local/state/volute/` on Linux. **Help › Open Debug Log Folder**
+  shows it; the previous session's log is kept beside it.
+
+### Fixed
+
+- A propagation stopped by an error — typically a lack of memory on a long
+  video — reported success. It now gives a warning stating the frame it
+  stopped at and the error, and can be resumed from there.
+
 ## 0.9.5 — 2026-10-25
 
 ### Added
