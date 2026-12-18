@@ -55,6 +55,8 @@ class ConfigManager:
             },
             'performance': {
                 'image_cache_size': 32,   # max frames in LRU cache (0 = unlimited)
+                'spill_to_disk': True,    # see get_spill_to_disk
+                'compress_masks': True,   # see get_compress_masks
             },
             'propagation': {
                 'junction_mode': 'midpoint',   # see get_junction_mode
@@ -521,6 +523,15 @@ class ConfigManager:
     def get_image_cache_size(self) -> int:
         """Get LRU frame cache size for SAM2 lazy loading (0 = unlimited)"""
         return int(self.get('performance.image_cache_size', 32))
+
+    def get_spill_to_disk(self) -> bool:
+        """Whether SAM2's memory of the tracked frames may go to temporary files
+        once the RAM runs low"""
+        return bool(self.get('performance.spill_to_disk', True))
+
+    def get_compress_masks(self) -> bool:
+        """Whether the masks are held packed, without loss, in RAM"""
+        return bool(self.get('performance.compress_masks', True))
     
     def get_sam2plus_task(self) -> str:
         """Get SAM2++ tracking task ('mask' | 'point')"""

@@ -8,6 +8,8 @@ import random
 from collections import defaultdict
 from PyQt5.QtGui import QColor
 
+from .mask_store import ObjectMasks
+
 # Predefined palette of visually distinct mask colors (RGBA with 50% opacity)
 def _default_points():
     """Factory for per-frame point storage — defined at module level for pickle compatibility"""
@@ -29,7 +31,7 @@ MASK_COLOR_PALETTE = [
 class ObjectManager:
     """Manages objects, their points, masks, and properties"""
 
-    def __init__(self, localization_manager, debug_mode=False):
+    def __init__(self, localization_manager, debug_mode=False, compress_masks=True):
         self.localization = localization_manager
         self.debug_mode = debug_mode
 
@@ -39,7 +41,8 @@ class ObjectManager:
 
         # Object data structures
         self.object_points = {1: defaultdict(_default_points)}
-        self.object_masks = {1: {}}
+        self.object_masks = ObjectMasks(compress_masks)
+        self.object_masks[1] = {}
         self.object_colors = {1: {
             'positive': QColor(0, 255, 0),
             'negative': QColor(255, 0, 0),
@@ -880,6 +883,9 @@ class ObjectManager:
             'boxes': copy.deepcopy(self.object_boxes.get(obj_id, {})),
             'import_origin': set(self.mask_import_origin.get(obj_id, set())),
             'predicted_frames': set(self.object_predicted_frames.get(obj_id, set())),
+            'imported_frames': set(self.mask_imported_frames.get(obj_id, set())),
+            'corrected_frames': set(self.object_corrected_frames.get(obj_id, set())),
+            'tracked_points': dict(self.object_tracked_points.get(obj_id, {})),
             'segments': copy.deepcopy(self.object_propagation_segments.get(obj_id, [])),
             'colors': {k: QColor(v) for k, v in self.object_colors.get(obj_id, {}).items()},
             'markers': copy.deepcopy(self.object_markers.get(obj_id, {})),
@@ -894,6 +900,10 @@ class ObjectManager:
         self.object_boxes[obj_id] = snapshot['boxes'] or {}
         self.mask_import_origin[obj_id] = snapshot['import_origin'] or set()
         self.object_predicted_frames[obj_id] = snapshot['predicted_frames'] or set()
+        self.mask_imported_frames[obj_id] = set(snapshot['imported_frames'])
+        self.object_corrected_frames[obj_id] = set(snapshot['corrected_frames'])
+        if snapshot['tracked_points']:
+            self.object_tracked_points[obj_id] = dict(snapshot['tracked_points'])
         self.object_propagation_segments[obj_id] = snapshot['segments'] or []
         self.object_colors[obj_id] = snapshot['colors']
         self.object_markers[obj_id] = snapshot['markers']

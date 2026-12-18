@@ -63,6 +63,11 @@ debug:
 performance:
   image_cache_size: 32   # max frames kept in the LRU cache during inference
                          # (0 = unlimited; increase if propagation is slow)
+  spill_to_disk: true    # SAM2's memory of the tracked frames leaves the GPU for
+                         # the RAM; once the RAM runs low, true: it goes on in
+                         # temporary files, false: it stays in RAM
+  compress_masks: true   # masks take 8 times less RAM at least, without loss;
+                         # false: one byte per pixel, frame and object
 
 # =============================================================================
 # Mask Propagation (ACTIVE)

@@ -11,10 +11,12 @@ import numpy as np
 import shutil
 import tempfile
 import re
+import weakref
 import contextlib
 from collections import OrderedDict
 from pathlib import Path
 from .filename_manager import FilenameManager
+from .tracking_memory import TrackingMemory
 
 
 def infer_model_type(checkpoint_path):
@@ -34,6 +36,20 @@ def infer_model_type(checkpoint_path):
     if path.parent.name == "SAM2-Plus":
         return 'sam2plus'
     return 'sam2'
+
+
+# The parts of an inference state SAM2 keeps per object, by object index
+PER_OBJECT_KEYS = ("point_inputs_per_obj", "mask_inputs_per_obj", "output_dict_per_obj",
+                   "temp_output_dict_per_obj", "frames_tracked_per_obj")
+
+
+class RemovedObject:
+    """What SAM2 held on an object taken out of its inference state, kept so
+    that undoing the removal puts it back"""
+
+    def __init__(self, obj_id, data):
+        self.obj_id = obj_id
+        self.data = data
 
 
 class LazyVideoFrameLoader:
@@ -115,7 +131,7 @@ class LazyVideoFrameLoader:
 class SAM2Backend:
     """Handles SAM2/MedSAM2/SAM2++ model initialization and inference"""
 
-    def __init__(self, debug_mode=False, image_cache_size=32):
+    def __init__(self, debug_mode=False, image_cache_size=32, spill_to_disk=True):
         self.debug_mode = debug_mode
 
         self.sam2_config = None
@@ -132,10 +148,16 @@ class SAM2Backend:
         # Bumped whenever the inference state gains or changes a prompt, so
         # that an interrupted propagation can tell whether it may resume as is
         self.conditioning_revision = 0
+        # The RemovedObject instances taken out of the current inference state
+        self._removed_objects = weakref.WeakSet()
         # Why the last initialize() failed, for the error the user sees
         self.init_error       = None
 
         self.image_cache_size = image_cache_size
+        # Whether the memory of tracked frames may go to temporary files once
+        # the RAM runs low (see tracking_memory)
+        self.spill_to_disk    = spill_to_disk
+        self.tracking_memory  = None
 
         self.filename_manager      = FilenameManager(debug_mode=debug_mode)
         self.temp_folder           = None
@@ -331,6 +353,8 @@ class SAM2Backend:
                     video_path=folder_for_sam2,
                     async_loading_frames=True,
                 )
+                self._forget_removed_objects()
+                self.tracking_memory = TrackingMemory(self.spill_to_disk, self.debug_mode)
                 self.conditioning_revision += 1
             finally:
                 _sam2_misc.AsyncVideoFrameLoader = _orig_cls
@@ -449,6 +473,76 @@ class SAM2Backend:
         frames |= set(state["temp_output_dict_per_obj"][obj_idx]["cond_frame_outputs"])
         return sorted(frames)
 
+    def _index_objects(self, obj_ids):
+        """Number the objects of the inference state in the order given"""
+        state = self.inference_state
+        for key, pairs in (("obj_id_to_idx", ((o, i) for i, o in enumerate(obj_ids))),
+                           ("obj_idx_to_id", enumerate(obj_ids))):
+            state[key].clear()
+            state[key].update(pairs)
+        state["obj_ids"] = list(obj_ids)
+        if self.debug_mode:
+            print(f"Objects SAM2 tracks: {state['obj_ids']}")
+
+    def remove_object(self, obj_id):
+        """Take an object out of the inference state, where SAM2 would go on
+        tracking it, and would add its prompts to those of a later object given
+        the same number. Returns what restore_object() needs to put it back, or
+        None when SAM2 holds nothing on it."""
+        state = self.inference_state
+        if not state or obj_id not in state["obj_id_to_idx"]:
+            return None
+        obj_ids = list(state["obj_id_to_idx"])
+        removed_idx = obj_ids.index(obj_id)
+        data = {}
+        for key in PER_OBJECT_KEYS:
+            entries = [state[key].get(idx, {}) for idx in range(len(obj_ids))]
+            data[key] = entries.pop(removed_idx)
+            state[key].clear()
+            state[key].update(enumerate(entries))
+        obj_ids.remove(obj_id)
+        self._index_objects(obj_ids)
+        removed = RemovedObject(obj_id, data)
+        self._removed_objects.add(removed)
+        return removed
+
+    def restore_object(self, removed):
+        """Put back an object remove_object() took out. Does nothing when the
+        inference state has been reset since."""
+        if removed is None or removed not in self._removed_objects:
+            return
+        self._removed_objects.discard(removed)
+        self.remove_object(removed.obj_id)
+        state = self.inference_state
+        obj_ids = list(state["obj_id_to_idx"])
+        for key in PER_OBJECT_KEYS:
+            state[key][len(obj_ids)] = removed.data[key]
+        self._index_objects(obj_ids + [removed.obj_id])
+
+    def _forget_removed_objects(self):
+        """Free what SAM2 held on the removed objects once the inference state
+        they come from is gone: the undo history may outlive it"""
+        for removed in self._removed_objects:
+            removed.data = None
+        self._removed_objects.clear()
+
+    def _memory_reach(self):
+        """How many frames back the tracker reads memory features"""
+        predictor = self.video_predictor
+        return predictor.memory_temporal_stride_for_eval * predictor.num_maskmem
+
+    def _track(self, start_frame_idx, reverse=False, max_frame_num_to_track=None):
+        """Run SAM2's propagation, keeping on the GPU only the memory of the
+        frames the tracker still reads"""
+        results = self.video_predictor.propagate_in_video(
+            self.inference_state,
+            start_frame_idx=start_frame_idx,
+            max_frame_num_to_track=max_frame_num_to_track,
+            reverse=reverse,
+        )
+        return self.tracking_memory.follow(
+            results, self.inference_state, self._memory_reach(), reverse)
+
     def _clear_memory_around_start(self, start_frame_idx):
         """Drop the propagated memories around the frame a propagation starts
         from, for each object holding a prompt or mask there: what the tracker
@@ -456,8 +550,7 @@ class SAM2Backend:
         mask on the frames after it. SAM2's clear_non_cond_mem_around_input
         option does the same on every conditioning frame it reaches, but calls
         a method its video predictor lacks."""
-        predictor = self.video_predictor
-        reach = predictor.memory_temporal_stride_for_eval * predictor.num_maskmem
+        reach = self._memory_reach()
         state = self.inference_state
         for obj_idx, obj_output_dict in state["output_dict_per_obj"].items():
             temp_cond = state["temp_output_dict_per_obj"][obj_idx]["cond_frame_outputs"]
@@ -489,12 +582,7 @@ class SAM2Backend:
                     print(f"Starting {direction} propagation from frame {start_frame_idx}")
 
                 self._clear_memory_around_start(start_frame_idx)
-                for result in self.video_predictor.propagate_in_video(
-                    self.inference_state,
-                    start_frame_idx=start_frame_idx,
-                    max_frame_num_to_track=max_frame_num_to_track,
-                    reverse=reverse,
-                ):
+                for result in self._track(start_frame_idx, reverse, max_frame_num_to_track):
                     # SAM2/MedSAM2: (frame_idx, obj_ids, mask_logits)
                     # SAM2++ mask:  (frame_idx, obj_ids, mask_logits, box_xyxy, score_logits)
                     yield result[0], result[1], result[2]
@@ -565,12 +653,7 @@ class SAM2Backend:
                           f"from frame {start_frame_idx}")
 
                 self._clear_memory_around_start(start_frame_idx)
-                for result in self.video_predictor.propagate_in_video(
-                    self.inference_state,
-                    start_frame_idx=start_frame_idx,
-                    max_frame_num_to_track=max_frame_num_to_track,
-                    reverse=reverse,
-                ):
+                for result in self._track(start_frame_idx, reverse, max_frame_num_to_track):
                     frame_idx    = result[0]
                     out_obj_ids  = result[1]
                     out_heatmaps = result[2]
@@ -650,9 +733,7 @@ class SAM2Backend:
             video_segments = {}
 
             with torch.inference_mode(), self._autocast():
-                for result in self.video_predictor.propagate_in_video(
-                    self.inference_state, start_frame_idx=start_frame_idx
-                ):
+                for result in self._track(start_frame_idx):
                     out_frame_idx   = result[0]
                     out_obj_ids     = result[1]
                     out_mask_logits = result[2]
@@ -718,6 +799,8 @@ class SAM2Backend:
             if self.inference_state:
                 self.inference_state.clear()
                 self.inference_state = None
+                self.tracking_memory = None
+                self._forget_removed_objects()
 
             self.filename_manager.clear_mappings()
 

@@ -83,10 +83,11 @@ class BatchProcessor:
     reloading the model for each item.
     """
 
-    def __init__(self, sam2_backend, localization, debug_mode=False):
+    def __init__(self, sam2_backend, localization, debug_mode=False, compress_masks=True):
         self.sam2_backend = sam2_backend
         self.localization = localization
         self.debug_mode   = debug_mode
+        self.compress_masks = compress_masks
         self._cancelled   = False
 
     def cancel(self):
@@ -119,7 +120,7 @@ class BatchProcessor:
 
     def build_object_manager(self, object_data):
         """Construct an ObjectManager populated from deserialized object_data"""
-        om = ObjectManager(self.localization, self.debug_mode)
+        om = ObjectManager(self.localization, self.debug_mode, self.compress_masks)
         for attr in ('object_points', 'object_masks', 'object_colors',
                      'object_markers', 'object_names', 'object_show_points',
                      'object_centroids', 'object_boxes',

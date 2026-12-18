@@ -39,6 +39,12 @@ JPEG images exported (step 8).
 
 - **Frames kept in memory**: on a long video, a lower number spares the computer's memory,
   at the cost of speed.
+- **Use the disk when RAM runs low**: during a propagation, SAM2 keeps data on every frame
+  it has processed. On a long video, once the computer's memory (RAM) runs low, VOLUTE
+  puts them in temporary files, deleted afterwards.
+- **Compress the masks in RAM (lossless)**: the masks take at least eight times less
+  memory, and stay exactly the same. The slowdown is imperceptible. Keep both boxes
+  ticked unless you have a particular reason not to.
 - **Junction between annotated frames**: how propagation shares out the frames between
   two annotated frames of the same object, and **Ask for the junction at each
   propagation**: ask every time, or apply that choice without asking (see

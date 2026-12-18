@@ -65,7 +65,8 @@ class BatchDialog(QDialog):
         self.processor = BatchProcessor(
             main_window.sam2_backend,
             main_window.localization,
-            main_window.debug_mode
+            main_window.debug_mode,
+            compress_masks=main_window.config_manager.get_compress_masks()
         )
 
         self.setWindowTitle(self.loc.get_text("batch_processing"))

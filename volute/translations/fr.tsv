@@ -143,6 +143,8 @@ settings_coordinates_format	Format des coordonnées de masques :	Settings label
 settings_centroids_format	Format des centres de gravité :	Settings label
 settings_image_quality	Qualité JPEG des images exportées :	Settings label
 settings_cache_size	Images gardées en mémoire (0 = illimité) :	Settings label
+settings_spill_to_disk	Utiliser le disque quand la RAM manque :	Settings label
+settings_compress_masks	Compresser les masques en RAM (sans perte) :	Settings label
 settings_junction_mode	Jonction entre trames annotées :	Settings label
 settings_ask_junction_mode	Demander la jonction à chaque propagation :	Settings label
 settings_junction_midpoint	Au milieu	Settings combo item

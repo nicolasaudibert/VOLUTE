@@ -556,7 +556,7 @@ class ProjectStateManager:
         # contours are recomputed instead of being left missing
         if 'object_masks' in object_data:
             masks_data = object_data['object_masks']
-            self.main_window.object_manager.object_masks = {}
+            self.main_window.object_manager.object_masks.clear()
             for obj_id, frames_data in masks_data.items():
                 obj_id = int(obj_id)
                 self.main_window.object_manager.object_masks[obj_id] = {}

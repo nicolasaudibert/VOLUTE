@@ -720,6 +720,7 @@ class SAM2StateImporter:
             current_state['device'] = clean_device
         if clean_storage_device is not None:
             current_state['storage_device'] = clean_storage_device
+        self.main_window.sam2_backend.tracking_memory.offload_all(current_state)
         
         # Apply essential data with clean mappings
         for key in ['obj_id_to_idx', 'obj_idx_to_id', 'obj_ids']:

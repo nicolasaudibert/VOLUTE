@@ -99,7 +99,9 @@ class SAM2VideoSegmentationApp(QMainWindow):
         
         # Initialize core managers
         self.file_manager = FileManager(self.debug_mode)
-        self.object_manager = ObjectManager(self.localization, self.debug_mode)
+        self.object_manager = ObjectManager(
+            self.localization, self.debug_mode,
+            compress_masks=self.config_manager.get_compress_masks())
         self.ref_point_manager = ReferencePointManager()
         self.imported_point_manager = ImportedPointManager()
         
@@ -197,7 +199,10 @@ class SAM2VideoSegmentationApp(QMainWindow):
                 print(f"Checkpoint path: {final_checkpoint_path}")
             
             # Initialize SAM2 backend
-            self.sam2_backend = SAM2Backend(debug_mode=self.debug_mode)
+            self.sam2_backend = SAM2Backend(
+                debug_mode=self.debug_mode,
+                image_cache_size=self.config_manager.get_image_cache_size(),
+                spill_to_disk=self.config_manager.get_spill_to_disk())
             # SAM2++ specific task - CLI overrides YAML
             self.sam2_backend.sam2plus_task = self._sam2plus_task_override or \
                 self.config_manager.get('models.sam2plus.task', 'mask')
@@ -635,6 +640,7 @@ class SAM2VideoSegmentationApp(QMainWindow):
 
         def _undo():
             om.remove_object(new_id)
+            self.sam2_backend.remove_object(new_id)
             om.current_object_id = prev_current
             om.selected_object_ids = set(prev_selected)
             if prev_mode is not None:
@@ -699,8 +705,10 @@ class SAM2VideoSegmentationApp(QMainWindow):
         prev_current = om.current_object_id
         prev_selected = set(om.selected_object_ids)
 
+        held_by_sam2 = {}
         for obj_id in selected:
             om.remove_object(obj_id)
+            held_by_sam2[obj_id] = self.sam2_backend.remove_object(obj_id)
 
         remaining_ids = om.get_object_ids()
         new_current = remaining_ids[0] if remaining_ids else None
@@ -714,6 +722,7 @@ class SAM2VideoSegmentationApp(QMainWindow):
         def _undo():
             for oid in selected:
                 om.restore_object(oid, snapshots[oid])
+                self.sam2_backend.restore_object(held_by_sam2[oid])
             om.current_object_id = prev_current
             om.selected_object_ids = set(prev_selected)
             self.ui_manager.update_objects_list()
@@ -723,6 +732,7 @@ class SAM2VideoSegmentationApp(QMainWindow):
         def _redo():
             for oid in selected:
                 om.remove_object(oid)
+                held_by_sam2[oid] = self.sam2_backend.remove_object(oid)
             om.current_object_id = new_current
             om.selected_object_ids = {new_current} if new_current else set()
             self.ui_manager.update_objects_list()

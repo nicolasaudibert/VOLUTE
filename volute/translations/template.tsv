@@ -143,6 +143,8 @@ settings_coordinates_format	Mask coordinates format:
 settings_centroids_format	Centroids format:
 settings_image_quality	JPEG quality of exported images:
 settings_cache_size	Frames kept in memory (0 = unlimited):
+settings_spill_to_disk	Use the disk when RAM runs low:	Settings label
+settings_compress_masks	Compress the masks in RAM (lossless):	Settings label
 settings_junction_mode	Junction between annotated frames:	Settings label
 settings_ask_junction_mode	Ask for the junction at each propagation:	Settings label
 settings_junction_midpoint	At midpoint	Settings combo item

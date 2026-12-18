@@ -42,6 +42,12 @@ qualité des images JPEG exportées (étape 8).
 
 - **Images gardées en mémoire** : sur une longue vidéo, un nombre plus faible ménage la
   mémoire de l'ordinateur, au prix de la vitesse.
+- **Utiliser le disque quand la RAM manque** : pendant une propagation, SAM2 garde des
+  données sur chaque trame traitée. Sur une longue vidéo, quand la mémoire vive (RAM)
+  vient à manquer, VOLUTE les place dans des fichiers temporaires, effacés ensuite.
+- **Compresser les masques en RAM (sans perte)** : les masques prennent au moins huit fois
+  moins de mémoire, et restent exactement les mêmes. Le ralentissement est imperceptible.
+  Gardez ces deux cases cochées, sauf raison particulière.
 - **Jonction entre trames annotées** : comment la propagation partage les trames qui
   séparent deux trames annotées d'un même objet, et **Demander la jonction à chaque
   propagation** : poser la question chaque fois, ou appliquer ce choix sans demander

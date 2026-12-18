@@ -4,6 +4,35 @@ Notable changes to VOLUTE. Versions are those reported by **Help › About** and
 by the macOS application bundle; `volute/__init__.py` holds the number everything
 else reads.
 
+## 0.9.7 — 2026-12-17
+
+### Changed
+
+- The GPU memory a propagation uses no longer grows with the length of the
+  video. SAM2 kept about 0.8 MB per frame and per object on the GPU, which
+  stopped long propagations; VOLUTE now leaves there only the few frames the
+  tracker reads, and moves the others to the RAM, then to temporary files once
+  the RAM runs low. The masks are the same. **Use the disk when RAM runs low**,
+  in **Settings › Performance and tools** (`performance.spill_to_disk`), turns
+  the temporary files off.
+- The masks take at least 8 times less RAM — 2 MB per frame and object in Full
+  HD until now. They are packed without loss, at a cost well under a millisecond
+  per mask. **Compress the masks in RAM**, in the same settings
+  (`performance.compress_masks`), turns this off.
+- Importing a SAM2 state no longer loads its tracked frames on the GPU.
+
+### Fixed
+
+- **Frames kept in memory** (`performance.image_cache_size`) had no effect: 32
+  frames were kept whatever the setting.
+- An object removed from the list was still tracked by SAM2. It slowed
+  propagations down and took as much memory as the others; worse, an object
+  added after removing the last one of the list takes its number, and inherited
+  its prompts on the other frames, which **gave wrong masks**. Masks obtained
+  that way should be checked.
+- Undoing the removal of an object did not bring back its tracked points, nor
+  which of its masks had been imported or corrected.
+
 ## 0.9.6 — 2026-12-10
 
 ### Added

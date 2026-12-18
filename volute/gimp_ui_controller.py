@@ -620,6 +620,7 @@ class GimpUIController:
 
         if replace_default_id is not None and created_objects and replace_default_id in om.object_colors:
             om.remove_object(replace_default_id)
+            mw.sam2_backend.remove_object(replace_default_id)
             remaining_ids = om.get_object_ids()
             if remaining_ids:
                 om.current_object_id = remaining_ids[0]

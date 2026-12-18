@@ -355,6 +355,12 @@ class SAM2Serializer:
             if isinstance(obj, dict):
                 # Check if this is a serialized tensor
                 if 'data' in obj and 'shape' in obj and 'dtype' in obj:
+                    # One entry per tracked frame: on the GPU, those of a long
+                    # video would fill it. SAM2 moves the ones it reads
+                    if ('non_cond_frame_outputs.' in path
+                            and any(key in path for key in
+                                    ('maskmem_features', 'maskmem_pos_enc', 'pred_masks'))):
+                        target_device = torch.device('cpu')
                     return self._deserialize_tensor_with_bfloat16_fix(obj, path, target_device)
                 else:
                     # Regular dictionary

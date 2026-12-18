@@ -391,6 +391,8 @@ class LocalizationManager:
             "settings_centroids_format": "Centroids format:",
             "settings_image_quality": "JPEG quality of exported images:",
             "settings_cache_size": "Frames kept in memory (0 = unlimited):",
+            "settings_spill_to_disk": "Use the disk when RAM runs low:",
+            "settings_compress_masks": "Compress the masks in RAM (lossless):",
             "settings_junction_mode": "Junction between annotated frames:",
             "settings_ask_junction_mode": "Ask for the junction at each propagation:",
             "settings_junction_midpoint": "At midpoint",
